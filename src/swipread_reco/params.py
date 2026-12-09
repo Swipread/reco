@@ -34,9 +34,9 @@ class Params:
     w_neg: float = 0.5
     half_life_fresh_hours: float = 48.0
     max_age_days: int = 14
-    dup_sim: float = 0.80
+    dup_sim: float = 0.70
     source_max: int = 2
-    aff_reason_min: float = 0.20
+    aff_reason_min: float = 0.25
     catalog_refresh_s: int = 60
     encode_interval_s: int = 15
 
