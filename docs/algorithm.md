@@ -348,13 +348,18 @@ All in a single configuration module (`params.py`), overridable by environment v
 | `W_NEG` | 0.5 | Weight of rejection |
 | `HALF_LIFE_FRESH_HOURS` | 48 | Half-life of freshness |
 | `MAX_AGE_DAYS` | 14 | Largest age of a recommendable article |
-| `DUP_SIM` | 0.80 | "Same story" threshold |
+| `DUP_SIM` | 0.70 | "Same story" threshold |
 | `SOURCE_MAX` | 2 | Articles of one source per window of 10 |
-| `AFF_REASON_MIN` | 0.20 | Smallest closeness for `reason = similar` |
+| `AFF_REASON_MIN` | 0.25 | Smallest closeness for `reason = similar` |
 | `CATALOG_REFRESH_S` | 60 | Reload period of the catalogue |
 | `ENCODE_INTERVAL_S` | 15 | Encoding period |
 
-`DUP_SIM` and `AFF_REASON_MIN` depend on the embedding model: they are to be checked on real articles now that the ingestion is in place (about twenty pairs judged by hand are enough).
+`DUP_SIM` and `AFF_REASON_MIN` depend on the embedding model. They were checked on 2026-12-09 on 1,472 real articles less than 14 days old, read from the RSS feeds of ten French outlets and encoded as the worker does (`MU` = 0.81 on this set):
+
+- **`DUP_SIM`: 0.80 → 0.70.** About 90 pairs drawn by similarity band were judged by hand on their titles, "same story" meaning the same news item told twice. Every pair at 0.75 or more was the same story, about three in four between 0.70 and 0.75, two in three between 0.65 and 0.70, one in four between 0.60 and 0.65. At 0.80 the rule caught roughly one same-story pair in eight; at 0.70 about one in two, with close to nine pairs in ten rightly caught. Lower, 0.65 would catch three in four but also drop follow-up articles of a story the reader liked (4.3 excludes them).
+- **`AFF_REASON_MIN`: 0.20 → 0.25.** Pairs under a similarity of 0.40 are unrelated or only share a section. With liked lists of mixed strengths (likes, reads, opens, long views, aged up to 30 days), 0.20 labels as `similar` cards of which 64 to 93 % are really near a liked article, the worst with 100 liked articles; 0.25 gives 91 to 100 %. This part rests on simulated liked lists, not on readers' events.
+
+Known limit, not fixed by a threshold: closeness is a mean of the three best weighted similarities, so it grows with the size of the liked list; a reader with 100 full-strength likes still gets about 30 % of the catalogue labelled `similar` at 0.25. To be measured again with `reasons` once real readers have long histories.
 
 ## 11. Evaluation with simulated readers
 

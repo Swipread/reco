@@ -39,6 +39,23 @@ S = make_sim_catalog(NOW)
 EVEN = {t: 0.1 for t in range(1, 11)}
 
 
+def distinct_stories(topic: int, n: int) -> list[str]:
+    """The first `n` article ids of `topic` that are pairwise clearly under DUP_SIM.
+
+    Articles of a synthetic subtopic sit around a cosine of 0.67: some pairs would count
+    as the same story, so the rows are picked instead of taken in catalog order.
+    """
+    limit = Params().dup_sim - 0.05
+    kept: list[str] = []
+    for i in S.ids(topic):
+        e = S.catalog.embeddings[S.catalog.index[i]]
+        if all(float(e @ S.catalog.embeddings[S.catalog.index[k]]) < limit for k in kept):
+            kept.append(i)
+        if len(kept) == n:
+            return kept
+    raise AssertionError(f"topic {topic} has fewer than {n} distinct stories")
+
+
 def test_fills_count_in_sequence_order_with_no_duplicate():
     items = lot(S, EVEN)
     assert len(items) == 50 and len({i.article_id for i in items}) == 50
@@ -58,7 +75,7 @@ def test_same_story_is_never_repeated():                         # A10, premièr
 
 
 def test_near_duplicate_embeddings_count_as_same_story():
-    rows = rows_of(S, S.ids(1)[:5])
+    rows = rows_of(S, distinct_stories(1, 5))
     twin = dataclasses.replace(rows[0], id="twin")
     items = lot(sim_from(rows + [twin]), {1: 1.0}, count=6)
     assert len(items) == 5 and not {"twin", rows[0].id} <= {i.article_id for i in items}
@@ -106,7 +123,7 @@ def test_newest_first_without_likes():                           # A12
 
 
 def test_same_story_as_a_liked_or_rejected_article_is_never_placed():
-    rows = rows_of(S, S.ids(1)[:6])
+    rows = rows_of(S, distinct_stories(1, 6))
     liked, rejected = rows[0], rows[1]
     s = sim_from(rows + [near_duplicate(liked, "twin_liked"),
                          near_duplicate(rejected, "twin_rejected", seed=1)])
@@ -128,7 +145,7 @@ def test_stock_sources_fill_the_source_window():
 
 
 def test_same_story_as_a_stock_card_is_never_placed():
-    rows = rows_of(S, S.ids(1)[:5])
+    rows = rows_of(S, distinct_stories(1, 5))
     s = sim_from(rows + [near_duplicate(rows[0], "twin")])
     stocked = s.catalog.index[rows[0].id]
     items = lot(s, {1: 1.0}, count=10, excluded=frozenset({rows[0].id}), stock_rows=[stocked])
